@@ -55,17 +55,18 @@ Route::prefix('qwixx')->name('qwixx.')->group(function () {
     /*
     | The room API. Throttled because it is open to anyone on the internet:
     | creating and joining are cheap to abuse, while syncing is the polling
-    | heartbeat. The sync allowance is generous on purpose — the limiter
-    | counts per IP, and a table of players sitting on one home connection
-    | is a single IP polling every couple of seconds each.
+    | heartbeat. The limiters are named in AppServiceProvider, and each one
+    | keeps its own bucket. A table of players on one home connection is a
+    | single IP polling every couple of seconds each, and that heartbeat
+    | must not use up the allowance for joining or starting.
     */
     Route::prefix('rooms')->name('rooms.')->group(function () {
-        Route::post('/', [RoomController::class, 'store'])->middleware('throttle:20,1')->name('store');
-        Route::get('/{code}', [RoomController::class, 'show'])->middleware('throttle:120,1')->name('show');
-        Route::post('/{code}/join', [RoomController::class, 'join'])->middleware('throttle:20,1')->name('join');
-        Route::post('/{code}/sync', [RoomController::class, 'sync'])->middleware('throttle:900,1')->name('sync');
-        Route::post('/{code}/start', [RoomController::class, 'start'])->middleware('throttle:20,1')->name('start');
-        Route::post('/{code}/restart', [RoomController::class, 'restart'])->middleware('throttle:20,1')->name('restart');
+        Route::post('/', [RoomController::class, 'store'])->middleware('throttle:qwixx-create')->name('store');
+        Route::get('/{code}', [RoomController::class, 'show'])->middleware('throttle:qwixx-show')->name('show');
+        Route::post('/{code}/join', [RoomController::class, 'join'])->middleware('throttle:qwixx-join')->name('join');
+        Route::post('/{code}/sync', [RoomController::class, 'sync'])->middleware('throttle:qwixx-sync')->name('sync');
+        Route::post('/{code}/start', [RoomController::class, 'start'])->middleware('throttle:qwixx-control')->name('start');
+        Route::post('/{code}/restart', [RoomController::class, 'restart'])->middleware('throttle:qwixx-control')->name('restart');
     });
 });
 
@@ -137,8 +138,8 @@ Route::prefix('scoreboard')->name('scoreboard.')->group(function () {
     | debounced in the browser but still a burst after a spell offline.
     */
     Route::prefix('games')->name('games.')->group(function () {
-        Route::post('/', [BoardController::class, 'store'])->middleware('throttle:20,1')->name('store');
-        Route::get('/{code}', [BoardController::class, 'show'])->middleware('throttle:120,1')->name('show');
-        Route::put('/{code}', [BoardController::class, 'update'])->middleware('throttle:300,1')->name('update');
+        Route::post('/', [BoardController::class, 'store'])->middleware('throttle:scoreboard-create')->name('store');
+        Route::get('/{code}', [BoardController::class, 'show'])->middleware('throttle:scoreboard-show')->name('show');
+        Route::put('/{code}', [BoardController::class, 'update'])->middleware('throttle:scoreboard-update')->name('update');
     });
 });

@@ -161,3 +161,16 @@ it('validates the shape of a pushed game', function (array $state): void {
     'round zero' => [boardState(overrides: ['round' => 0])],
     'missing entries' => [array_diff_key(boardState(), ['entries' => true])],
 ]);
+
+it('keeps followers polling on one connection from blocking a new game', function (): void {
+    // A scoreboard followed from several phones at one house is one IP
+    // polling every few seconds. It must not use up the allowance for
+    // registering a game.
+    [$code] = registerBoard();
+
+    for ($poll = 0; $poll < 150; $poll++) {
+        $this->getJson("/scoreboard/games/$code")->assertOk();
+    }
+
+    registerBoard();
+});

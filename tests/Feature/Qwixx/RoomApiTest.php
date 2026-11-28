@@ -417,3 +417,39 @@ it('does not end a game that never started, and a bare poll changes nothing', fu
         ->assertOk()
         ->assertJsonPath('room.status', Room::ENDED);
 });
+
+it('keeps a whole table on one connection polling without blocking start, restart or joins', function () {
+    // Four players at one house share one IP. Each one polls sync every two
+    // seconds, so this is just under a minute of play. That's well past the
+    // small allowance for joining and starting, and those must still work.
+    [$code, $host] = hostRoom();
+    $tokens = [$host, joinRoom($code, 'Bo'), joinRoom($code, 'Cy'), joinRoom($code, 'Di')];
+
+    for ($tick = 0; $tick < 50; $tick++) {
+        foreach ($tokens as $token) {
+            $this->withHeader('X-Qwixx-Token', $token)
+                ->postJson("/qwixx/rooms/$code/sync", ['state' => playerSheet()])
+                ->assertOk();
+        }
+    }
+
+    $this->getJson("/qwixx/rooms/$code")->assertOk();
+
+    $this->withHeader('X-Qwixx-Token', $host)->postJson("/qwixx/rooms/$code/start")
+        ->assertOk()
+        ->assertJsonPath('room.status', Room::PLAYING);
+
+    $this->withHeader('X-Qwixx-Token', $host)->postJson("/qwixx/rooms/$code/restart")->assertOk();
+
+    // A second game started from the same house afterwards is unaffected too.
+    [$other] = hostRoom('Ed');
+    joinRoom($other, 'Fi');
+});
+
+it('still limits joining per IP, so room codes cannot be guessed at speed', function () {
+    for ($attempt = 0; $attempt < 20; $attempt++) {
+        $this->postJson('/qwixx/rooms/ZZZZ/join', ['name' => 'Bo'])->assertNotFound();
+    }
+
+    $this->postJson('/qwixx/rooms/ZZZZ/join', ['name' => 'Bo'])->assertTooManyRequests();
+});
